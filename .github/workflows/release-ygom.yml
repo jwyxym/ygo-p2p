@@ -1,0 +1,142 @@
+name: Build YGOM P2P libraries
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-ygom-latest
+  cancel-in-progress: true
+
+env:
+  ANDROID_NDK_VERSION: 29.0.14206865
+  ANDROID_API: '25'
+  RUSTUP_TOOLCHAIN: stable
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build ${{ matrix.abi }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            target: aarch64-linux-android
+            compiler: aarch64-linux-android
+          - abi: armeabi-v7a
+            target: armv7-linux-androideabi
+            compiler: armv7a-linux-androideabi
+          - abi: x86
+            target: i686-linux-android
+            compiler: i686-linux-android
+    env:
+      RUST_TARGET: ${{ matrix.target }}
+      ANDROID_COMPILER: ${{ matrix.compiler }}
+      ANDROID_ABI: ${{ matrix.abi }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust target
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup target add --toolchain stable "$RUST_TARGET"
+
+      - name: Install Android NDK
+        run: sdkmanager --install "ndk;$ANDROID_NDK_VERSION"
+
+      - name: Configure Android toolchain
+        shell: bash
+        run: |
+          toolchain="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          target_key="${RUST_TARGET//-/_}"
+          test -x "$toolchain/${ANDROID_COMPILER}${ANDROID_API}-clang"
+          printf 'CARGO_TARGET_%s_LINKER=%s\n' "${target_key^^}" "$toolchain/${ANDROID_COMPILER}${ANDROID_API}-clang" >> "$GITHUB_ENV"
+          printf 'CC_%s=%s\n' "$target_key" "$toolchain/${ANDROID_COMPILER}${ANDROID_API}-clang" >> "$GITHUB_ENV"
+          printf 'AR_%s=%s\n' "$target_key" "$toolchain/llvm-ar" >> "$GITHUB_ENV"
+          printf 'NDK_TOOLCHAIN_BIN=%s\n' "$toolchain" >> "$GITHUB_ENV"
+          printf 'RUSTFLAGS=-C link-arg=-Wl,-z,max-page-size=16384\n' >> "$GITHUB_ENV"
+
+      - name: Build library
+        run: cargo build --locked --release --target "$RUST_TARGET"
+
+      - name: Prepare release file
+        run: |
+          mkdir -p dist
+          library="dist/libygop2p-${ANDROID_ABI}.so"
+          cp "target/$RUST_TARGET/release/libygop2p.so" "$library"
+          "$NDK_TOOLCHAIN_BIN/llvm-strip" --strip-unneeded "$library"
+          "$NDK_TOOLCHAIN_BIN/llvm-readelf" --file-header "$library"
+          "$NDK_TOOLCHAIN_BIN/llvm-nm" --dynamic --defined-only "$library" | grep -q 'Java_cn_garymb_ygomobile_network_P2pBridge_joinNative'
+
+      - name: Upload library
+        uses: actions/upload-artifact@v7
+        with:
+          name: ygom-p2p-${{ matrix.abi }}
+          path: dist/*.so
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: Publish release-ygom-latest
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: release-ygom-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Download all libraries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ygom-p2p-*
+          path: dist
+          merge-multiple: true
+
+      - name: Update release
+        shell: bash
+        run: |
+          test -s dist/libygop2p-arm64-v8a.so
+          test -s dist/libygop2p-armeabi-v7a.so
+          test -s dist/libygop2p-x86.so
+
+          cat > release-notes.md <<EOF
+          YGOMobile P2P libraries, built automatically from commit $GITHUB_SHA.
+
+          Android API: $ANDROID_API. NDK: $ANDROID_NDK_VERSION.
+
+          | File | Install location |
+          | --- | --- |
+          | libygop2p-arm64-v8a.so | arm64-v8a/libygop2p.so |
+          | libygop2p-armeabi-v7a.so | armeabi-v7a/libygop2p.so |
+          | libygop2p-x86.so | x86/libygop2p.so |
+
+          This tag is updated after each successful build.
+          EOF
+
+          git tag --force "$RELEASE_TAG" "$GITHUB_SHA"
+          git push --force origin "refs/tags/$RELEASE_TAG"
+
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/*.so --clobber
+            gh release edit "$RELEASE_TAG" --title "YGOM P2P latest" --notes-file release-notes.md --latest
+          else
+            gh release create "$RELEASE_TAG" dist/*.so --verify-tag --title "YGOM P2P latest" --notes-file release-notes.md --latest
+          fi
