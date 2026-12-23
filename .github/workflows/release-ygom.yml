@@ -52,13 +52,23 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup target add --toolchain stable "$RUST_TARGET"
 
-      - name: Install Android NDK
-        run: sdkmanager --install "ndk;$ANDROID_NDK_VERSION"
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ndk;${{ env.ANDROID_NDK_VERSION }}
+          log-accepted-android-sdk-licenses: false
 
       - name: Configure Android toolchain
         shell: bash
         run: |
-          toolchain="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
+          toolchain="$sdk_root/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
           target_key="${RUST_TARGET//-/_}"
           test -x "$toolchain/${ANDROID_COMPILER}${ANDROID_API}-clang"
           printf 'CARGO_TARGET_%s_LINKER=%s\n' "${target_key^^}" "$toolchain/${ANDROID_COMPILER}${ANDROID_API}-clang" >> "$GITHUB_ENV"
