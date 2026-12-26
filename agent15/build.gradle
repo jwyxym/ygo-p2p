@@ -1,0 +1,22 @@
+plugins {
+	id 'java-library'
+}
+
+group = 'cn.garymb.iroh'
+version = '0.1.0'
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_11
+	targetCompatibility = JavaVersion.VERSION_11
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 11
+}
+
+dependencies {
+	api 'org.threeten:threetenbp:1.6.8'
+	implementation 'at.favre.lib:hkdf:2.0.0'
+	// Needed on Android before the platform provides Ed25519 / X25519.
+	implementation 'org.bouncycastle:bcprov-jdk18on:1.79'
+}

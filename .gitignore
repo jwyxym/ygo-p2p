@@ -1,1 +1,9 @@
-target/
+# Gradle / Android build outputs
+.gradle/
+build/
+**/build/
+local.properties
+
+
+# Temporary build and test logs
+/*.log

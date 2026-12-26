@@ -1,0 +1,23 @@
+plugins {
+	id 'java-library'
+}
+
+group = 'cn.garymb.iroh'
+version = '0.1.0'
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_11
+	targetCompatibility = JavaVersion.VERSION_11
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 11
+}
+
+dependencies {
+	api project(':agent15')
+	api 'org.threeten:threetenbp:1.6.8'
+	implementation 'org.bouncycastle:bcprov-jdk18on:1.79'
+	implementation 'at.favre.lib:hkdf:2.0.0'
+	implementation 'com.io7m.repackage.io.whitfin:io.whitfin.siphash:2.0.1'
+}
