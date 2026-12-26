@@ -1,11 +1,10 @@
 plugins {
+	id 'maven-publish'
 	id 'java-library'
 }
 
-group = 'cn.garymb.iroh'
-version = '0.1.0'
-
 java {
+	withSourcesJar()
 	sourceCompatibility = JavaVersion.VERSION_11
 	targetCompatibility = JavaVersion.VERSION_11
 }
@@ -19,4 +18,12 @@ dependencies {
 	implementation 'at.favre.lib:hkdf:2.0.0'
 	// Needed on Android before the platform provides Ed25519 / X25519.
 	implementation 'org.bouncycastle:bcprov-jdk18on:1.79'
+}
+
+publishing {
+	publications {
+		mavenJava(MavenPublication) {
+			from components.java
+		}
+	}
 }

@@ -1,0 +1,7 @@
+jdk:
+  - openjdk17
+before_install:
+  - chmod +x gradlew
+  - sdkmanager "platforms;android-35"
+install:
+  - ./gradlew :agent15:publishToMavenLocal :kwik:publishToMavenLocal :iroh:publishToMavenLocal -Pgroup=com.github.jwyxym.ygo-p2p -Pversion="$VERSION" --no-daemon --stacktrace

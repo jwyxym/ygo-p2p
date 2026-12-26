@@ -1,4 +1,10 @@
+group = providers.gradleProperty('group').getOrElse('com.github.jwyxym.ygo-p2p')
+version = providers.gradleProperty('version').getOrElse('0.1.0')
+
 subprojects {
+	group = rootProject.group
+	version = rootProject.version
+
 	tasks.withType(JavaCompile).configureEach {
 		options.encoding = 'UTF-8'
 	}

@@ -1,11 +1,15 @@
 plugins {
+	id 'maven-publish'
 	id 'com.android.library' version '8.13.0'
 }
 
-group = 'cn.garymb.iroh'
-version = '0.1.0'
-
 android {
+	publishing {
+		singleVariant('release') {
+			withSourcesJar()
+		}
+	}
+
 	namespace 'cn.garymb.iroh'
 	compileSdk 35
 
@@ -31,4 +35,14 @@ dependencies {
 	testImplementation 'junit:junit:4.13.2'
 	androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 	androidTestImplementation 'androidx.test:runner:1.6.2'
+}
+
+afterEvaluate {
+	publishing {
+		publications {
+			release(MavenPublication) {
+				from components.release
+			}
+		}
+	}
 }
